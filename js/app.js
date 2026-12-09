@@ -35,12 +35,12 @@ const TIMED = new Set(["plank", "gainage"]);
 // "time": a duration, plus a distance and/or a machine level if you want them.
 const DEFAULTS = { kg: 20, reps: 10, sets: 3, rest: 90, time: 600, km: 0, level: 0 };
 
-// Weights are stored in kg and shown in your unit. The wheel's step and the
-// starting weight follow the body part: a curl moves in small steps, a squat in big ones.
+// Weights are stored in kg and shown in your unit. Weight always moves in one step:
+// 1 kg or 2.5 lb. The starting weight follows the body part: a curl starts light, a squat heavy.
 const LB = 0.45359237;
 const WSCALE = {
-  kg: { small: { step: 1, def: 8 }, mid: { step: 2.5, def: 20 }, big: { step: 5, def: 40 } },
-  lb: { small: { step: 2.5, def: 15 }, mid: { step: 5, def: 45 }, big: { step: 10, def: 90 } },
+  kg: { small: { step: 1, def: 8 }, mid: { step: 1, def: 20 }, big: { step: 1, def: 40 } },
+  lb: { small: { step: 2.5, def: 15 }, mid: { step: 2.5, def: 45 }, big: { step: 2.5, def: 90 } },
 };
 const PART_SCALE = { Arms: "small", Shoulders: "small", Core: "small", Chest: "mid", Back: "mid", Legs: "big" };
 
@@ -97,6 +97,7 @@ const STR = {
     partsQ: (n) => "What does “" + n + "” work?", exists: (n) => "“" + n + "” already exists",
     later: "Do it later", skipEx: "Skip exercise", stopNow: "End now",
     skipped: (n) => "Skipped " + n, movedLater: (n) => n + " later", endedEarly: "Ended early",
+    discard: "Throw away this workout", discardQ: "Throw away this workout? Nothing is saved.", thrown: "Workout thrown away",
   },
   fr: {
     locale: "fr-FR", gym: "Muscu", history: "Historique", settings: "Réglages", back: "Retour", remove: "Retirer",
@@ -128,6 +129,7 @@ const STR = {
     partsQ: (n) => "Que travaille « " + n + " »" + NB + "?", exists: (n) => "« " + n + " » existe déjà",
     later: "Plus tard", skipEx: "Passer l'exercice", stopNow: "Terminer maintenant",
     skipped: (n) => n + " passé", movedLater: (n) => n + " plus tard", endedEarly: "Terminée plus tôt",
+    discard: "Jeter cette séance", discardQ: "Jeter cette séance" + NB + "? Rien n'est enregistré.", thrown: "Séance jetée",
   },
 };
 
@@ -462,7 +464,7 @@ function renderHome() {
     main.onclick = () => openPlan(tr.id);
     const play = el.querySelector(".play");
     if (play) { play.setAttribute("aria-label", t("start") + " " + tr.name); play.onclick = () => startTraining(tr.id); }
-    list.appendChild(el);
+    list.appendChild(swipeToDelete(el, () => deleteTraining(tr)));
   });
   $("#new-tr").classList.toggle("first", !has);
 }
@@ -504,6 +506,108 @@ function askNewName() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Drag to reorder: hold a row's grip and move it up or down          */
+/* ------------------------------------------------------------------ */
+const GRIP = '<span class="grip" aria-hidden="true">' + ic("grip") + "</span>";
+// list: its children are the rows; onMove(from, to) gets called once, on release.
+function sortable(list, onMove) {
+  Array.from(list.children).forEach((row) => {
+    const g = row.querySelector(".grip");
+    if (!g) return;
+    g.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); });
+    g.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rows = Array.from(list.children);
+      const from = rows.indexOf(row);
+      const tops = rows.map((r) => r.getBoundingClientRect());
+      const h = tops[from].height + (rows[1] ? Math.abs(tops[1].top - tops[0].bottom) : 0);
+      const y0 = e.clientY;
+      let to = from;
+      g.setPointerCapture(e.pointerId);
+      row.classList.add("dragging");
+      list.classList.add("drag-on");
+      haptic();
+      const move = (ev) => {
+        const dy = ev.clientY - y0;
+        const mid = tops[from].top + tops[from].height / 2 + dy;
+        let n = 0;
+        rows.forEach((r, k) => { if (k !== from && mid > tops[k].top + tops[k].height / 2) n++; });
+        if (n !== to) { to = n; haptic(); }
+        row.style.transform = "translateY(" + dy + "px)";
+        rows.forEach((r, k) => {
+          if (k === from) return;
+          const shift = k > from && k <= to ? -h : k < from && k >= to ? h : 0;
+          r.style.transform = shift ? "translateY(" + shift + "px)" : "";
+        });
+      };
+      const up = () => {
+        g.removeEventListener("pointermove", move);
+        g.removeEventListener("pointerup", up);
+        g.removeEventListener("pointercancel", up);
+        list.classList.remove("drag-on");
+        rows.forEach((r) => { r.style.transform = ""; r.classList.remove("dragging"); });
+        if (to !== from) onMove(from, to);
+      };
+      g.addEventListener("pointermove", move);
+      g.addEventListener("pointerup", up);
+      g.addEventListener("pointercancel", up);
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Swipe left to delete: drag a card past a third of its width        */
+/* ------------------------------------------------------------------ */
+// Returns the card wrapped in a red backing that shows as it slides away.
+function swipeToDelete(el, onDel) {
+  const wrap = document.createElement("div");
+  wrap.className = "swipe";
+  wrap.innerHTML = '<span class="swipe-bin">' + ic("trash") + "</span>";
+  wrap.appendChild(el);
+  el.classList.add("swipe-card");
+  let s = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest(".grip")) return;
+    s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, dx: 0 };
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { s = null; return; }
+      if (dx > -12) return;
+      s.on = true;
+      el.setPointerCapture(e.pointerId);
+      wrap.classList.add("swiping");
+    }
+    s.dx = Math.min(0, dx);
+    el.style.transform = "translateX(" + s.dx + "px)";
+    wrap.classList.toggle("armed", -s.dx > el.offsetWidth / 3);
+  });
+  const end = () => {
+    if (!s) return;
+    const st = s;
+    s = null;
+    if (!st.on) return;
+    // the tap that ends a swipe isn't a tap on the card
+    el.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+    setTimeout(() => wrap.classList.remove("swiping"), 0);
+    if (-st.dx > el.offsetWidth / 3) {
+      haptic();
+      el.style.transform = "translateX(-110%)";
+      setTimeout(onDel, 160);
+    } else {
+      el.style.transform = "";
+      wrap.classList.remove("armed");
+    }
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  return wrap;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Plan: one training's exercises                                     */
 /* ------------------------------------------------------------------ */
 let planId = null;
@@ -533,9 +637,15 @@ function renderPlan() {
     el.className = "row-card";
     el.innerHTML =
       '<span class="rc-main"><span class="rc-name">' + escapeHtml(it.name) + '<span class="part-tag">' + escapeHtml(partsName(partsOf(it))) + "</span></span>" +
-      '<span class="rc-spec">' + specHtml(it) + "</span></span>";
+      '<span class="rc-spec">' + specHtml(it) + "</span></span>" + GRIP;
     el.onclick = () => openWheel({ ctx: "plan", mode: "edit", item: it });
     list.appendChild(el);
+  });
+  sortable(list, (from, to) => {
+    const [m] = tr.items.splice(from, 1);
+    tr.items.splice(to, 0, m);
+    save();
+    renderPlan();
   });
   $("#plan-add").classList.toggle("first", !tr.items.length);
   $("#plan-start").disabled = !tr.items.length;
@@ -559,15 +669,15 @@ $("#plan-title").addEventListener("input", (e) => {
 });
 $("#plan-title").addEventListener("blur", (e) => { const tr = plan(); if (tr && !e.target.value.trim()) e.target.value = tr.name; });
 $("#plan-title").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
-$("#plan-del").onclick = () => {
-  const tr = plan();
+function deleteTraining(tr) {
   const snap = snapshot();
   state.trainings = state.trainings.filter((x) => x !== tr);
   save();
   showScreen("screen-home");
   renderHome();
   toast(t("deleted", tr.name), false, { label: t("undo"), fn: () => restore(snap) });
-};
+}
+$("#plan-del").onclick = () => deleteTraining(plan());
 
 // Name sheet (a new training).
 let sheetFn = null;
@@ -673,7 +783,6 @@ function renderDo() {
   if (a.phase === "end" && !allDone) goTo(Math.max(0, nextOpen(a.items.length - 1)));
 
   $("#do-clock").textContent = fmtDur((Date.now() - a.start) / 1000);
-  $("#do-line").innerHTML = lineHtml(a);
 
   const ph = a.rest ? "rest" : a.phase;
   $("#do-rest").hidden = ph !== "rest";
@@ -736,10 +845,9 @@ function renderDo() {
 
 // Tweak on the spot: one tap changes the weight or reps of the set coming up,
 // without leaving the screen or touching the clock. Each set keeps the weight it
-// was done at, so 20 / 25 / 25 kg is three sets of one exercise.
+// was done at, so 20 / 21 / 21 kg is three sets of one exercise.
 function tweakSteps() {
-  const st = wscale(cur().part).step;
-  return Array.from(new Set([st, 5])).sort((x, y) => x - y);
+  return [wscale(cur().part).step];
 }
 function renderTweak(ph) {
   ["ready", "ex", "rest"].forEach((k) => { $("#tw-" + k).innerHTML = ""; });
@@ -762,7 +870,12 @@ document.addEventListener("click", (e) => {
   if (!b || !state.active) return;
   const it = cur();
   const d = +b.dataset.d;
-  if (b.dataset.f === "kg") it.kg = fromU(Math.max(0, Math.round((toU(it.kg) + d) * 100) / 100));
+  if (b.dataset.f === "kg") {
+    // land on the step grid, so 44.1 lb goes to 45, not 46.6
+    const q = toU(it.kg) / Math.abs(d);
+    const to = (d > 0 ? Math.floor(q + 1e-6) + 1 : Math.ceil(q - 1e-6) - 1) * Math.abs(d);
+    it.kg = fromU(Math.max(0, Math.round(to * 100) / 100));
+  }
   else it.reps = Math.min(100, Math.max(1, it.reps + d));
   haptic();
   save();
@@ -995,9 +1108,19 @@ function openOver() {
     b.type = "button";
     b.className = "over-row" + (i === a.idx ? " cur" : "") + (it.skipped ? " skipped" : complete(it) ? " done" : "");
     const prog = it.skipped ? ic("skip") : it.kind === "time" ? (complete(it) ? ic("check") : "") : it.done.length + "/" + it.sets;
-    b.innerHTML = '<span class="or-name">' + escapeHtml(it.name) + (it.extra ? ' <i class="plus-tag">+</i>' : "") + '</span><span class="or-prog">' + prog + "</span>";
+    b.innerHTML = '<span class="or-name">' + escapeHtml(it.name) + (it.extra ? ' <i class="plus-tag">+</i>' : "") + '</span><span class="or-prog">' + prog + "</span>" + GRIP;
     b.onclick = () => { doNow(i); save(); haptic(); closeOver(); renderDo(); };
     list.appendChild(b);
+  });
+  // reorder today's workout; you stay on the exercise you're on
+  sortable(list, (from, to) => {
+    const c = cur();
+    const [m] = a.items.splice(from, 1);
+    a.items.splice(to, 0, m);
+    a.idx = a.items.indexOf(c);
+    save();
+    openOver();
+    renderDo();
   });
   $("#sheet-over").hidden = false;
 }
@@ -1021,6 +1144,18 @@ $("#do-list").onclick = openOver;
 $("#sheet-over").onclick = (e) => { if (e.target.id === "sheet-over") closeOver(); };
 $("#over-add").onclick = () => { closeOver(); openPick("do"); };
 $("#over-finish").onclick = () => { closeOver(); finishWorkout(); };
+// a test run, or a workout started by mistake: gone, nothing kept, the plan untouched
+$("#over-discard").onclick = () => {
+  if (!confirm(t("discardQ"))) return;
+  const snap = snapshot();
+  closeOver();
+  state.active = null;
+  save();
+  showScreen("screen-home");
+  renderHome();
+  keepAwake();
+  toast(t("thrown"), false, { label: t("undo"), fn: () => { restore(snap); showScreen("screen-do"); renderDo(); } });
+};
 $("#do-finish").onclick = finishWorkout;
 
 function workoutStats(w) {
@@ -1089,7 +1224,6 @@ setInterval(() => {
   if (!a) return;
   if (onScreen("screen-do")) {
     $("#do-clock").textContent = fmtDur((Date.now() - a.start) / 1000);
-    $("#do-line").innerHTML = lineHtml(a);
     if (a.rest) renderRest();
     else {
       const it = cur();
@@ -1663,13 +1797,14 @@ function renderHistory() {
       if (tr) startTraining(tr.id);
       else startWorkout(w.name || t("training"), w.items.map((it) => normItem({ ...it, id: undefined })), null);
     };
-    el.querySelector(".del").onclick = () => {
+    const del = () => {
       const snap = snapshot();
       state.workouts = state.workouts.filter((x) => x !== w);
       save(); renderHistory();
       toast(t("wDeleted"), false, { label: t("undo"), fn: () => restore(snap) });
     };
-    wrap.appendChild(el);
+    el.querySelector(".del").onclick = del;
+    wrap.appendChild(swipeToDelete(el, del));
   });
 }
 
