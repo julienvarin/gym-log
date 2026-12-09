@@ -311,6 +311,8 @@ button.part-tag { cursor: pointer; }
 .presets .chip { padding: 11px 14px; }
 
 /* ---- do: one exercise, full screen ---- */
+.do-timer { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.do-timer .ic { width: 20px; height: 20px; color: var(--muted); }
 .do-clock { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
 /* the session timeline: exercise blocks, rest blocks, the gaps between */
@@ -465,6 +467,19 @@ button.part-tag { cursor: pointer; }
 .or-name { font-size: 16px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .or-prog { color: var(--muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .or-prog .ic { width: 18px; height: 18px; color: var(--done); }
+
+/* drag to reorder: hold the grip and move */
+.grip {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 40px; align-self: stretch;
+  margin: -14px -12px -14px 4px; color: var(--muted); touch-action: none; cursor: grab;
+}
+.grip .ic { width: 20px; height: 20px; }
+.row-card .rc-main { flex: 1; }
+.over-row .or-name { flex: 1; }
+.over-row .grip { margin: -13px -10px -13px 0; }
+.dragging { position: relative; z-index: 5; opacity: 1 !important; box-shadow: 0 8px 24px rgba(0,0,0,.45); background: var(--surface-2); transition: none; }
+.drag-on > * { transition: transform .15s ease; }
+.drag-on > .dragging { transition: none; }
 
 /* ---- history ---- */
 .month { color: var(--muted); font-size: 14px; font-weight: 600; margin: 10px 4px 0; }

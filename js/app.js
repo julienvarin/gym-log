@@ -504,6 +504,57 @@ function askNewName() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Drag to reorder: hold a row's grip and move it up or down          */
+/* ------------------------------------------------------------------ */
+const GRIP = '<span class="grip" aria-hidden="true">' + ic("grip") + "</span>";
+// list: its children are the rows; onMove(from, to) gets called once, on release.
+function sortable(list, onMove) {
+  Array.from(list.children).forEach((row) => {
+    const g = row.querySelector(".grip");
+    if (!g) return;
+    g.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); });
+    g.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rows = Array.from(list.children);
+      const from = rows.indexOf(row);
+      const tops = rows.map((r) => r.getBoundingClientRect());
+      const h = tops[from].height + (rows[1] ? Math.abs(tops[1].top - tops[0].bottom) : 0);
+      const y0 = e.clientY;
+      let to = from;
+      g.setPointerCapture(e.pointerId);
+      row.classList.add("dragging");
+      list.classList.add("drag-on");
+      haptic();
+      const move = (ev) => {
+        const dy = ev.clientY - y0;
+        const mid = tops[from].top + tops[from].height / 2 + dy;
+        let n = 0;
+        rows.forEach((r, k) => { if (k !== from && mid > tops[k].top + tops[k].height / 2) n++; });
+        if (n !== to) { to = n; haptic(); }
+        row.style.transform = "translateY(" + dy + "px)";
+        rows.forEach((r, k) => {
+          if (k === from) return;
+          const shift = k > from && k <= to ? -h : k < from && k >= to ? h : 0;
+          r.style.transform = shift ? "translateY(" + shift + "px)" : "";
+        });
+      };
+      const up = () => {
+        g.removeEventListener("pointermove", move);
+        g.removeEventListener("pointerup", up);
+        g.removeEventListener("pointercancel", up);
+        list.classList.remove("drag-on");
+        rows.forEach((r) => { r.style.transform = ""; r.classList.remove("dragging"); });
+        if (to !== from) onMove(from, to);
+      };
+      g.addEventListener("pointermove", move);
+      g.addEventListener("pointerup", up);
+      g.addEventListener("pointercancel", up);
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /*  Plan: one training's exercises                                     */
 /* ------------------------------------------------------------------ */
 let planId = null;
@@ -533,9 +584,15 @@ function renderPlan() {
     el.className = "row-card";
     el.innerHTML =
       '<span class="rc-main"><span class="rc-name">' + escapeHtml(it.name) + '<span class="part-tag">' + escapeHtml(partsName(partsOf(it))) + "</span></span>" +
-      '<span class="rc-spec">' + specHtml(it) + "</span></span>";
+      '<span class="rc-spec">' + specHtml(it) + "</span></span>" + GRIP;
     el.onclick = () => openWheel({ ctx: "plan", mode: "edit", item: it });
     list.appendChild(el);
+  });
+  sortable(list, (from, to) => {
+    const [m] = tr.items.splice(from, 1);
+    tr.items.splice(to, 0, m);
+    save();
+    renderPlan();
   });
   $("#plan-add").classList.toggle("first", !tr.items.length);
   $("#plan-start").disabled = !tr.items.length;
@@ -673,7 +730,6 @@ function renderDo() {
   if (a.phase === "end" && !allDone) goTo(Math.max(0, nextOpen(a.items.length - 1)));
 
   $("#do-clock").textContent = fmtDur((Date.now() - a.start) / 1000);
-  $("#do-line").innerHTML = lineHtml(a);
 
   const ph = a.rest ? "rest" : a.phase;
   $("#do-rest").hidden = ph !== "rest";
@@ -995,9 +1051,19 @@ function openOver() {
     b.type = "button";
     b.className = "over-row" + (i === a.idx ? " cur" : "") + (it.skipped ? " skipped" : complete(it) ? " done" : "");
     const prog = it.skipped ? ic("skip") : it.kind === "time" ? (complete(it) ? ic("check") : "") : it.done.length + "/" + it.sets;
-    b.innerHTML = '<span class="or-name">' + escapeHtml(it.name) + (it.extra ? ' <i class="plus-tag">+</i>' : "") + '</span><span class="or-prog">' + prog + "</span>";
+    b.innerHTML = '<span class="or-name">' + escapeHtml(it.name) + (it.extra ? ' <i class="plus-tag">+</i>' : "") + '</span><span class="or-prog">' + prog + "</span>" + GRIP;
     b.onclick = () => { doNow(i); save(); haptic(); closeOver(); renderDo(); };
     list.appendChild(b);
+  });
+  // reorder today's workout; you stay on the exercise you're on
+  sortable(list, (from, to) => {
+    const c = cur();
+    const [m] = a.items.splice(from, 1);
+    a.items.splice(to, 0, m);
+    a.idx = a.items.indexOf(c);
+    save();
+    openOver();
+    renderDo();
   });
   $("#sheet-over").hidden = false;
 }
@@ -1089,7 +1155,6 @@ setInterval(() => {
   if (!a) return;
   if (onScreen("screen-do")) {
     $("#do-clock").textContent = fmtDur((Date.now() - a.start) / 1000);
-    $("#do-line").innerHTML = lineHtml(a);
     if (a.rest) renderRest();
     else {
       const it = cur();
