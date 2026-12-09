@@ -481,6 +481,17 @@ button.part-tag { cursor: pointer; }
 .drag-on > * { transition: transform .15s ease; }
 .drag-on > .dragging { transition: none; }
 
+/* swipe left to delete */
+.swipe { position: relative; border-radius: 18px; background: transparent; }
+.swipe.swiping { background: rgba(248, 113, 113, .25); }
+.swipe.armed { background: var(--danger); }
+.swipe-bin { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); color: #fff; display: none; }
+.swipe.swiping .swipe-bin, .swipe.armed .swipe-bin { display: block; }
+.swipe-bin .ic { width: 22px; height: 22px; }
+.swipe-card { position: relative; touch-action: pan-y; transition: transform .16s ease; }
+.swipe.swiping .swipe-card { transition: none; }
+#sheet-over .danger-txt { margin-top: 4px; color: var(--danger); }
+
 /* ---- history ---- */
 .month { color: var(--muted); font-size: 14px; font-weight: 600; margin: 10px 4px 0; }
 .hw { background: var(--surface); border-radius: 18px; padding: 14px 16px; }

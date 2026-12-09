@@ -97,6 +97,7 @@ const STR = {
     partsQ: (n) => "What does “" + n + "” work?", exists: (n) => "“" + n + "” already exists",
     later: "Do it later", skipEx: "Skip exercise", stopNow: "End now",
     skipped: (n) => "Skipped " + n, movedLater: (n) => n + " later", endedEarly: "Ended early",
+    discard: "Throw away this workout", discardQ: "Throw away this workout? Nothing is saved.", thrown: "Workout thrown away",
   },
   fr: {
     locale: "fr-FR", gym: "Muscu", history: "Historique", settings: "Réglages", back: "Retour", remove: "Retirer",
@@ -128,6 +129,7 @@ const STR = {
     partsQ: (n) => "Que travaille « " + n + " »" + NB + "?", exists: (n) => "« " + n + " » existe déjà",
     later: "Plus tard", skipEx: "Passer l'exercice", stopNow: "Terminer maintenant",
     skipped: (n) => n + " passé", movedLater: (n) => n + " plus tard", endedEarly: "Terminée plus tôt",
+    discard: "Jeter cette séance", discardQ: "Jeter cette séance" + NB + "? Rien n'est enregistré.", thrown: "Séance jetée",
   },
 };
 
@@ -462,7 +464,7 @@ function renderHome() {
     main.onclick = () => openPlan(tr.id);
     const play = el.querySelector(".play");
     if (play) { play.setAttribute("aria-label", t("start") + " " + tr.name); play.onclick = () => startTraining(tr.id); }
-    list.appendChild(el);
+    list.appendChild(swipeToDelete(el, () => deleteTraining(tr)));
   });
   $("#new-tr").classList.toggle("first", !has);
 }
@@ -555,6 +557,57 @@ function sortable(list, onMove) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Swipe left to delete: drag a card past a third of its width        */
+/* ------------------------------------------------------------------ */
+// Returns the card wrapped in a red backing that shows as it slides away.
+function swipeToDelete(el, onDel) {
+  const wrap = document.createElement("div");
+  wrap.className = "swipe";
+  wrap.innerHTML = '<span class="swipe-bin">' + ic("trash") + "</span>";
+  wrap.appendChild(el);
+  el.classList.add("swipe-card");
+  let s = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest(".grip")) return;
+    s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, dx: 0 };
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { s = null; return; }
+      if (dx > -12) return;
+      s.on = true;
+      el.setPointerCapture(e.pointerId);
+      wrap.classList.add("swiping");
+    }
+    s.dx = Math.min(0, dx);
+    el.style.transform = "translateX(" + s.dx + "px)";
+    wrap.classList.toggle("armed", -s.dx > el.offsetWidth / 3);
+  });
+  const end = () => {
+    if (!s) return;
+    const st = s;
+    s = null;
+    if (!st.on) return;
+    // the tap that ends a swipe isn't a tap on the card
+    el.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+    setTimeout(() => wrap.classList.remove("swiping"), 0);
+    if (-st.dx > el.offsetWidth / 3) {
+      haptic();
+      el.style.transform = "translateX(-110%)";
+      setTimeout(onDel, 160);
+    } else {
+      el.style.transform = "";
+      wrap.classList.remove("armed");
+    }
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  return wrap;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Plan: one training's exercises                                     */
 /* ------------------------------------------------------------------ */
 let planId = null;
@@ -616,15 +669,15 @@ $("#plan-title").addEventListener("input", (e) => {
 });
 $("#plan-title").addEventListener("blur", (e) => { const tr = plan(); if (tr && !e.target.value.trim()) e.target.value = tr.name; });
 $("#plan-title").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
-$("#plan-del").onclick = () => {
-  const tr = plan();
+function deleteTraining(tr) {
   const snap = snapshot();
   state.trainings = state.trainings.filter((x) => x !== tr);
   save();
   showScreen("screen-home");
   renderHome();
   toast(t("deleted", tr.name), false, { label: t("undo"), fn: () => restore(snap) });
-};
+}
+$("#plan-del").onclick = () => deleteTraining(plan());
 
 // Name sheet (a new training).
 let sheetFn = null;
@@ -1087,6 +1140,18 @@ $("#do-list").onclick = openOver;
 $("#sheet-over").onclick = (e) => { if (e.target.id === "sheet-over") closeOver(); };
 $("#over-add").onclick = () => { closeOver(); openPick("do"); };
 $("#over-finish").onclick = () => { closeOver(); finishWorkout(); };
+// a test run, or a workout started by mistake: gone, nothing kept, the plan untouched
+$("#over-discard").onclick = () => {
+  if (!confirm(t("discardQ"))) return;
+  const snap = snapshot();
+  closeOver();
+  state.active = null;
+  save();
+  showScreen("screen-home");
+  renderHome();
+  keepAwake();
+  toast(t("thrown"), false, { label: t("undo"), fn: () => { restore(snap); showScreen("screen-do"); renderDo(); } });
+};
 $("#do-finish").onclick = finishWorkout;
 
 function workoutStats(w) {
@@ -1728,13 +1793,14 @@ function renderHistory() {
       if (tr) startTraining(tr.id);
       else startWorkout(w.name || t("training"), w.items.map((it) => normItem({ ...it, id: undefined })), null);
     };
-    el.querySelector(".del").onclick = () => {
+    const del = () => {
       const snap = snapshot();
       state.workouts = state.workouts.filter((x) => x !== w);
       save(); renderHistory();
       toast(t("wDeleted"), false, { label: t("undo"), fn: () => restore(snap) });
     };
-    wrap.appendChild(el);
+    el.querySelector(".del").onclick = del;
+    wrap.appendChild(swipeToDelete(el, del));
   });
 }
 
