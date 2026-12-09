@@ -35,12 +35,12 @@ const TIMED = new Set(["plank", "gainage"]);
 // "time": a duration, plus a distance and/or a machine level if you want them.
 const DEFAULTS = { kg: 20, reps: 10, sets: 3, rest: 90, time: 600, km: 0, level: 0 };
 
-// Weights are stored in kg and shown in your unit. The wheel's step and the
-// starting weight follow the body part: a curl moves in small steps, a squat in big ones.
+// Weights are stored in kg and shown in your unit. Weight always moves in one step:
+// 1 kg or 2.5 lb. The starting weight follows the body part: a curl starts light, a squat heavy.
 const LB = 0.45359237;
 const WSCALE = {
-  kg: { small: { step: 1, def: 8 }, mid: { step: 2.5, def: 20 }, big: { step: 5, def: 40 } },
-  lb: { small: { step: 2.5, def: 15 }, mid: { step: 5, def: 45 }, big: { step: 10, def: 90 } },
+  kg: { small: { step: 1, def: 8 }, mid: { step: 1, def: 20 }, big: { step: 1, def: 40 } },
+  lb: { small: { step: 2.5, def: 15 }, mid: { step: 2.5, def: 45 }, big: { step: 2.5, def: 90 } },
 };
 const PART_SCALE = { Arms: "small", Shoulders: "small", Core: "small", Chest: "mid", Back: "mid", Legs: "big" };
 
@@ -845,10 +845,9 @@ function renderDo() {
 
 // Tweak on the spot: one tap changes the weight or reps of the set coming up,
 // without leaving the screen or touching the clock. Each set keeps the weight it
-// was done at, so 20 / 25 / 25 kg is three sets of one exercise.
+// was done at, so 20 / 21 / 21 kg is three sets of one exercise.
 function tweakSteps() {
-  const st = wscale(cur().part).step;
-  return Array.from(new Set([st, 5])).sort((x, y) => x - y);
+  return [wscale(cur().part).step];
 }
 function renderTweak(ph) {
   ["ready", "ex", "rest"].forEach((k) => { $("#tw-" + k).innerHTML = ""; });
@@ -871,7 +870,12 @@ document.addEventListener("click", (e) => {
   if (!b || !state.active) return;
   const it = cur();
   const d = +b.dataset.d;
-  if (b.dataset.f === "kg") it.kg = fromU(Math.max(0, Math.round((toU(it.kg) + d) * 100) / 100));
+  if (b.dataset.f === "kg") {
+    // land on the step grid, so 44.1 lb goes to 45, not 46.6
+    const q = toU(it.kg) / Math.abs(d);
+    const to = (d > 0 ? Math.floor(q + 1e-6) + 1 : Math.ceil(q - 1e-6) - 1) * Math.abs(d);
+    it.kg = fromU(Math.max(0, Math.round(to * 100) / 100));
+  }
   else it.reps = Math.min(100, Math.max(1, it.reps + d));
   haptic();
   save();
