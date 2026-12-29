@@ -14,6 +14,17 @@ Home lists your trainings (the one you've gone longest without doing sits on top
 - **New training** — asks for the name first (type one, or tap Push / Pull / Legs / …). A
   name you already have opens that training instead of making a duplicate. While a workout
   runs, home shows only that workout.
+- **Ready-made trainings** — *New training* also offers **Gym 40 min** and **Home 12 min**:
+  one tap adds the exercises, rests and movement notes, starting from weights you've already used.
+- **Notes** — one short line per exercise (seat height, a cue). It shows while you do the
+  exercise; tap it to change it. Kept in the plan straight away.
+- **Alternate** — open an exercise in a training and tap **Alternate with …** to pair it with
+  the one below (pair more to make a circuit). You do a set of each in turn; each one's own rest
+  follows its set, so rest 0 means straight to the next.
+- **Go up** — the start screen shows what you did last time. When every set reached 12 reps, one
+  tap raises the weight and goes back to 8. The end screen shows what you beat.
+- **The grid** — home shows one square per day for the last 18 weeks: green when you finished a
+  workout. **✓ Today** ticks a day by hand (physio, a run), in a paler green.
 - **Body parts** — an exercise of your own (say a cable move) asks what it works: tap one
   or more parts, the first one is the main one. Tap the part tag on the wheel to change it.
 - **Do** — once started: A big session clock sits on top, with a timeline under it
@@ -86,6 +97,7 @@ a native app.
 
 - **Training name ideas:** `nameIdeas` in `STR`.
 - **Exercise ideas / body parts:** `PARTS` and `STARTERS` at the top of [`js/app.js`](js/app.js).
+- **Ready-made trainings:** `READY`. **Rep range and weight jumps:** `LOW`, `TOP`, `GO_UP`.
 - **Wording, in both languages:** `STR` just below.
 - **Wheel steps and chips:** `FIELDS`, `WSCALE` / `PART_SCALE` (weight per body part) and `PRESETS`.
 - **Colours / look:** the CSS variables at the top of [`css/style.css`](css/style.css).

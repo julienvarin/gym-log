@@ -37,6 +37,11 @@ const DEFAULTS = { kg: 20, reps: 10, sets: 3, rest: 90, time: 600, km: 0, level:
 
 // Weights are stored in kg and shown in your unit. Weight always moves in one step:
 // 1 kg or 2.5 lb. The starting weight follows the body part: a curl starts light, a squat heavy.
+// The rep range to work in: start at LOW, and once every set reaches TOP it's time
+// for more weight (GO_UP, per body-part scale) and back to LOW.
+const LOW = 8, TOP = 12;
+const GO_UP = { kg: { small: 1, mid: 2.5, big: 5 }, lb: { small: 2.5, mid: 5, big: 10 } };
+
 const LB = 0.45359237;
 const WSCALE = {
   kg: { small: { step: 1, def: 8 }, mid: { step: 1, def: 20 }, big: { step: 1, def: 40 } },
@@ -63,6 +68,46 @@ const PRESETS = {
   km: [0, 1, 2, 5, 10],
   level: [0, 4, 6, 8, 10, 12],
 };
+
+// Ready-made trainings, offered when you create one. Weights you've already used
+// are filled in. Exercises sharing a `g` alternate set by set (see `grp` below).
+// n: name, note: keep it to one glance.
+const READY = [
+  {
+    name: { en: "Gym 40 min", fr: "Salle 40 min" },
+    items: [
+      { n: { en: "Warm-up", fr: "Échauffement" }, p: ["Cardio"], time: 300,
+        note: { en: "Easy cardio. Then 1-2 light sets: press and pulldown.", fr: "Cardio facile. Puis 1-2 séries légères : presse et tirage." } },
+      { n: { en: "Chest press machine", fr: "Presse pectoraux machine" }, p: ["Chest"], sets: 3, rest: 120,
+        note: { en: "Stop just in front of the chest. First 2 weeks: 3+ reps spare.", fr: "Stop juste devant la poitrine. 2 premières semaines : garde 3+ rép." } },
+      { n: { en: "Seated cable row", fr: "Tirage horizontal" }, p: ["Back"], sets: 3, rest: 90,
+        note: { en: "Handle to belly, squeeze 1 s.", fr: "Poignée au ventre, serre 1 s." } },
+      { n: { en: "Lat pulldown", fr: "Tirage vertical" }, p: ["Back"], sets: 3, rest: 90,
+        note: { en: "Bar in front, hold 1 s. First 2 weeks: 3+ reps spare.", fr: "Barre devant, tiens 1 s. 2 premières semaines : garde 3+ rép." } },
+      { n: { en: "Leg press", fr: "Presse à cuisses" }, p: ["Legs"], sets: 3, rest: 120,
+        note: { en: "Lower 2-3 s. Don't lock the knees.", fr: "Descends 2-3 s. Ne verrouille pas les genoux." } },
+      { n: { en: "Biceps curl", fr: "Curl biceps" }, p: ["Arms"], sets: 3, rest: 60,
+        note: { en: "Elbows still, squeeze 1 s at the top.", fr: "Coudes fixes, serre 1 s en haut." } },
+      { n: { en: "Triceps pushdown", fr: "Extension triceps poulie" }, p: ["Arms"], sets: 3, rest: 60,
+        note: { en: "Elbows at your sides, squeeze 1 s at the bottom.", fr: "Coudes au corps, serre 1 s en bas." } },
+      { n: { en: "Cable crunch", fr: "Crunch à la poulie" }, p: ["Core"], sets: 3, rest: 60,
+        note: { en: "Breathe out, hold 1 s at the bottom.", fr: "Souffle, tiens 1 s en bas." } },
+    ],
+  },
+  {
+    name: { en: "Home 12 min", fr: "Maison 12 min" },
+    items: [
+      { n: { en: "Push-ups", fr: "Pompes" }, p: ["Chest"], bw: true, reps: 8, sets: 3, rest: 15, g: "a",
+        note: { en: "Hands shoulder-width, table edge if needed. 2 reps spare.", fr: "Mains largeur d'épaules, sur une table si besoin. Garde 2 rép." } },
+      { n: { en: "Reverse crunch", fr: "Crunch inversé" }, p: ["Core"], bw: true, reps: 10, sets: 3, rest: 15, g: "a",
+        note: { en: "Hold 1 s at the top, lower 3 s.", fr: "Tiens 1 s en haut, descends 3 s." } },
+      { n: { en: "Dead bug", fr: "Dead bug" }, p: ["Core"], bw: true, reps: 8, sets: 3, rest: 15, g: "a",
+        note: { en: "8 per side. Hold 2 s, lower back flat.", fr: "8 par côté. Tiens 2 s, bas du dos à plat." } },
+      { n: { en: "Close push-ups", fr: "Pompes serrées" }, p: ["Arms", "Chest"], bw: true, reps: 8, sets: 3, rest: 60, g: "a",
+        note: { en: "Only if the shoulder is happy. 2 reps spare.", fr: "Seulement si l'épaule va bien. Garde 2 rép." } },
+    ],
+  },
+];
 
 // Every word on screen. A function takes the values it shows.
 const NB = " "; // French puts a non-breaking space before ? ! :
@@ -98,6 +143,9 @@ const STR = {
     later: "Do it later", skipEx: "Skip exercise", stopNow: "End now",
     skipped: (n) => "Skipped " + n, movedLater: (n) => n + " later", endedEarly: "Ended early",
     discard: "Throw away this workout", discardQ: "Throw away this workout? Nothing is saved.", thrown: "Workout thrown away",
+    addNote: "+ note", notePh: "Seat 4, elbows in…", readyMade: "Ready-made",
+    altWith: (n) => "Alternate with " + n, today: "Today", thisWeek: (n) => n + " this week", inRow: (n) => n + " days in a row",
+    goUp: (v) => "12s done. Go up to " + v, moreReps: (n) => "+" + n + (n > 1 ? " reps" : " rep"),
   },
   fr: {
     locale: "fr-FR", gym: "Muscu", history: "Historique", settings: "Réglages", back: "Retour", remove: "Retirer",
@@ -130,6 +178,9 @@ const STR = {
     later: "Plus tard", skipEx: "Passer l'exercice", stopNow: "Terminer maintenant",
     skipped: (n) => n + " passé", movedLater: (n) => n + " plus tard", endedEarly: "Terminée plus tôt",
     discard: "Jeter cette séance", discardQ: "Jeter cette séance" + NB + "? Rien n'est enregistré.", thrown: "Séance jetée",
+    addNote: "+ note", notePh: "Siège 4, coudes serrés…", readyMade: "Prêts à l'emploi",
+    altWith: (n) => "Alterner avec " + n, today: "Aujourd'hui", thisWeek: (n) => n + " cette semaine", inRow: (n) => n + " jours de suite",
+    goUp: (v) => "12 partout. Passe à " + v, moreReps: (n) => "+" + n + " rép.",
   },
 };
 
@@ -140,20 +191,23 @@ const STORE = "gymlog.v1";
 /* ------------------------------------------------------------------ */
 // trainings: the plans, each { id, name, auto, items: [item] }.
 //   auto: the name follows the body parts until you rename it.
-// item: { id, name, part, parts, kind, kg, reps, sets, rest, time, km, level }
+// item: { id, name, part, parts, kind, kg, reps, sets, rest, time, km, level, note, grp }
 //   parts: every body part it works, main one first; part is that main one.
+//   grp: exercises with the same grp alternate: a set of each in turn, each followed
+//   by its own rest (0 = straight to the next one).
 // active: the workout being done, or null. A copy of a training whose items also
 //   carry done: [{ kg, reps, at }] (reps) or [{ time, km, level, at }] (time), plus
 //   run: { acc, from } for the stopwatch of a timed exercise, and skipped: true
 //   when you passed on it today.
 // workouts: finished ones, newest last.
+// ticks: { "2026-12-30": 1 }: days ticked by hand on the grid (physio, a run…).
 let state = load();
 
 function blank() {
   const nl = navigator.language || "";
   const lang = /^fr/i.test(nl) ? "fr" : "en";
   const unit = /^en-(US|LR|MM)/i.test(nl) ? "lb" : "kg";
-  return { trainings: [], workouts: [], active: null, settings: { sound: true, awake: true, lang, unit, home: "train" } };
+  return { trainings: [], workouts: [], ticks: {}, active: null, settings: { sound: true, awake: true, lang, unit, home: "train" } };
 }
 
 // Every body part an exercise works, main one first (older data has just `part`).
@@ -169,6 +223,7 @@ function normItem(it) {
     id: it.id || uid(), name: it.name, part: parts[0] || "", parts, kind,
     kg: it.kg ?? DEFAULTS.kg, reps: it.reps ?? DEFAULTS.reps, sets: kind === "time" ? 1 : it.sets ?? DEFAULTS.sets,
     rest: it.rest ?? DEFAULTS.rest, time: it.time ?? DEFAULTS.time, km: it.km ?? 0, level: it.level ?? 0,
+    note: it.note || "", grp: it.grp || "",
   };
 }
 
@@ -180,6 +235,7 @@ function migrate(v) {
     s.trainings = (s.trainings || []).concat(v.templates.map((tp) => ({ id: tp.id || uid(), name: tp.name, auto: false, items: tp.items.map(normItem) })));
     delete s.templates;
   }
+  s.ticks = s.ticks || {};
   s.workouts = (s.workouts || []).map((w) => ({ ...w, items: w.items.map((it) => ({ ...it, ...normItem(it), done: it.done || [] })) }));
   if (s.active) {
     const a = s.active;
@@ -410,6 +466,36 @@ function library() {
   return lib;
 }
 
+// The last time you did this exercise, in a finished workout.
+function lastTime(it) {
+  for (let i = state.workouts.length - 1; i >= 0; i--) {
+    const x = state.workouts[i].items.find((o) => o.done.length && o.kind === it.kind && key(o.name) === key(it.name));
+    if (x) return x;
+  }
+  return null;
+}
+const topKg = (it) => Math.max(0, ...it.done.map((d) => d.kg || 0));
+
+// Every set reached TOP last time and you're still on that weight: the next weight up (in kg).
+function goUpKg(it, last) {
+  if (!last || it.kind !== "reps" || !it.kg || last.done.length < it.sets) return 0;
+  const kg = Math.min(...last.done.map((d) => d.kg || 0));
+  if (!kg || it.kg > topKg(last) + 0.01 || !last.done.every((d) => d.reps >= TOP)) return 0;
+  return fromU(Math.round((toU(topKg(last)) + GO_UP[unit()][PART_SCALE[it.part] || "mid"]) * 100) / 100);
+}
+
+// What you beat last time by: more weight, or more reps at the same weight.
+function beatBy(it) {
+  const last = lastTime(it);
+  if (!last || it.kind !== "reps" || !it.done.length) return "";
+  const d = topKg(it) - topKg(last);
+  if (d > 0.01) return "+" + num(Math.round(toU(d) * 10) / 10) + " " + unit();
+  if (d < -0.01) return "";
+  const sum = (x) => x.done.reduce((n, s) => n + s.reps, 0);
+  const r = sum(it) - sum(last);
+  return r > 0 ? t("moreReps", r) : "";
+}
+
 /* ------------------------------------------------------------------ */
 /*  Routing: show whatever the state says                              */
 /* ------------------------------------------------------------------ */
@@ -441,6 +527,7 @@ function renderHome() {
   $("#resume").hidden = !a;
   $("#tr-list").hidden = !!a;
   $("#new-tr").hidden = !!a;
+  renderGrid();
   if (a) {
     $("#resume-name").textContent = a.name;
     $("#resume-clock").textContent = fmtDur((Date.now() - a.start) / 1000);
@@ -469,6 +556,58 @@ function renderHome() {
   $("#new-tr").classList.toggle("first", !has);
 }
 
+// The grid: one square a day, a column a week. Green when you trained, paler when
+// you only ticked the day by hand.
+const WEEKS = 18;
+const dayKey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function renderGrid() {
+  const trained = new Set(state.workouts.map((w) => dayKey(new Date(w.start))));
+  const ticked = (k) => trained.has(k) || !!state.ticks[k];
+  $("#grid-card").hidden = !!state.active || !(state.trainings.length || trained.size);
+  if ($("#grid-card").hidden) return;
+  const now = new Date();
+  const day = (back) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+  const sinceMon = (now.getDay() + 6) % 7;
+  const first = sinceMon + (WEEKS - 1) * 7;
+  let cells = "", months = "", lastLbl = -9;
+  for (let c = 0; c < WEEKS; c++) {
+    const mon = day(first - c * 7);
+    // a month's name sits over its first week, if there's room for it
+    if ((c === 0 || mon.getMonth() !== day(first - (c - 1) * 7).getMonth()) && c - lastLbl > 2 && c < WEEKS - 1) {
+      if (c > 0 || day(first - 14).getMonth() === mon.getMonth()) {
+        months += '<span style="grid-column:' + (c + 1) + '">' + escapeHtml(mon.toLocaleDateString(t("locale"), { month: "short" })) + "</span>";
+        lastLbl = c;
+      }
+    }
+    for (let r = 0; r < 7; r++) {
+      const back = first - c * 7 - r;
+      const k = dayKey(day(back));
+      cells += '<i class="' + (back < 0 ? "future" : trained.has(k) ? "on" : state.ticks[k] ? "tick" : "") + (back === 0 ? " today" : "") + '"></i>';
+    }
+  }
+  $("#grid-months").innerHTML = months;
+  $("#grid").innerHTML = cells;
+  let week = 0;
+  for (let i = 0; i <= sinceMon; i++) if (ticked(dayKey(day(i)))) week++;
+  // today still open doesn't break the row
+  let row = 0;
+  for (let i = ticked(dayKey(now)) ? 0 : 1; ticked(dayKey(day(i))); i++) row++;
+  const line = t("thisWeek", week) + (row > 1 ? " · " + t("inRow", row) : "");
+  $("#grid-line").textContent = line;
+  $("#grid").setAttribute("aria-label", line);
+  const b = $("#tick-today");
+  b.classList.toggle("on", ticked(dayKey(now)));
+  b.setAttribute("aria-pressed", ticked(dayKey(now)));
+  b.disabled = trained.has(dayKey(now)); // a workout ticks it for you
+}
+$("#tick-today").onclick = () => {
+  const k = dayKey(new Date());
+  if (state.ticks[k]) delete state.ticks[k]; else state.ticks[k] = 1;
+  haptic();
+  save();
+  renderGrid();
+};
+
 $("#resume").onclick = () => { showScreen("screen-do"); renderDo(); };
 
 // A new training starts with its name: type one, or tap an idea.
@@ -489,6 +628,7 @@ function askNewName() {
     b.onclick = () => { inp.value = n; sheetFn(); };
     chips.appendChild(b);
   });
+  renderReady(have);
   $("#sheet").hidden = false;
   sheetFn = () => {
     const name = inp.value.trim();
@@ -503,6 +643,44 @@ function askNewName() {
     openPlan(tr.id);
   };
   setTimeout(() => inp.focus(), 50);
+}
+
+// Ready-made trainings you don't have yet: one tap adds it, exercises and notes included.
+function renderReady(have) {
+  const list = $("#ready-made");
+  list.innerHTML = "";
+  READY.filter((r) => !["en", "fr"].some((l) => have.has(key(r.name[l])))).forEach((r) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sg";
+    b.innerHTML = '<span class="rm-main"><span class="sg-name">' + escapeHtml(r.name[lang()]) + '</span><span class="rm-sub">' +
+      escapeHtml(r.items.map((i) => i.n[lang()]).join(" · ")) + "</span></span>" + ic("plus");
+    b.onclick = () => { closeSheet(); haptic(); addReady(r); };
+    list.appendChild(b);
+  });
+  $("#ready-made-q").hidden = !list.children.length;
+}
+
+function addReady(r) {
+  const lib = library();
+  const groups = {};
+  const items = r.items.map((x) => {
+    // done it before, under its English or French name: start from your own weight
+    const was = lib.get(key(x.n[lang()])) || lib.get(key(x.n.en)) || lib.get(key(x.n.fr));
+    const mine = was && was.kind === "reps" ? was : null;
+    const part = x.p[0];
+    return normItem({
+      name: was ? was.name : x.n[lang()], parts: x.p, kind: x.time ? "time" : "reps", time: x.time,
+      kg: x.bw ? 0 : mine ? mine.kg : fromU(wscale(part).def),
+      reps: x.reps || (mine ? Math.min(TOP, Math.max(LOW, mine.reps)) : LOW),
+      sets: x.sets, rest: x.rest, note: (was && was.note) || x.note[lang()],
+      grp: x.g ? (groups[x.g] = groups[x.g] || uid()) : "",
+    });
+  });
+  const tr = { id: uid(), name: r.name[lang()], auto: false, items };
+  state.trainings.push(tr);
+  save();
+  openPlan(tr.id);
 }
 
 /* ------------------------------------------------------------------ */
@@ -634,10 +812,12 @@ function renderPlan() {
   tr.items.forEach((it) => {
     const el = document.createElement("button");
     el.type = "button";
-    el.className = "row-card";
+    const alt = mates(tr.items, it).length > 1;
+    el.className = "row-card" + (alt ? " alt" : "");
     el.innerHTML =
       '<span class="rc-main"><span class="rc-name">' + escapeHtml(it.name) + '<span class="part-tag">' + escapeHtml(partsName(partsOf(it))) + "</span></span>" +
-      '<span class="rc-spec">' + specHtml(it) + "</span></span>" + GRIP;
+      '<span class="rc-spec">' + (alt ? ic("alt", "xs") + " " : "") + specHtml(it) + "</span>" +
+      (it.note ? '<span class="rc-note">' + escapeHtml(it.note) + "</span>" : "") + "</span>" + GRIP;
     el.onclick = () => openWheel({ ctx: "plan", mode: "edit", item: it });
     list.appendChild(el);
   });
@@ -715,6 +895,21 @@ function startWorkout(name, items, trainingId) {
   showScreen("screen-do");
   renderDo();
   keepAwake();
+}
+
+// The exercises this one alternates with, itself included, in order.
+function mates(items, it) { return it.grp ? items.filter((x) => x.grp === it.grp) : [it]; }
+
+// After a set of `it`: the exercise it alternates with that's furthest behind,
+// looking on from here and round again. null when it stands alone or all are done.
+function nextMate(it) {
+  const ms = mates(state.active.items, it);
+  if (ms.length < 2) return null;
+  const i = ms.indexOf(it);
+  const open = ms.slice(i + 1).concat(ms.slice(0, i + 1)).filter((x) => !complete(x));
+  if (!open.length) return null;
+  const least = Math.min(...open.map((x) => x.done.length));
+  return open.find((x) => x.done.length === least);
 }
 
 const cur = () => state.active.items[state.active.idx];
@@ -805,11 +1000,18 @@ function renderDo() {
     $("#ready-spec").innerHTML = it.kind === "time"
       ? "<b>" + fmtDur(it.time) + "</b>" + [it.km ? num(it.km) + " km" : "", it.level ? "L" + it.level : ""].filter(Boolean).map((x) => "<small>" + x + "</small>").join("")
       : "<b>" + it.reps + " × " + (it.kg ? fmtKg(it.kg) + "<em>" + unit() + "</em>" : t("bwShort")) + "</b><small>" + t("nSets", it.sets) + "</small>";
+    showNote("#ready-note", it);
+    const last = it.done.length ? null : lastTime(it);
+    $("#ready-last").innerHTML = last ? t("last", doneLine(last)) : "";
+    const up = it.done.length ? 0 : goUpKg(it, last);
+    $("#ready-up").hidden = !up;
+    if (up) $("#ready-up").textContent = t("goUp", fmtKg(up) + " " + unit());
     return;
   }
 
   $("#do-name").textContent = it.name;
   $("#do-part").textContent = partsName(partsOf(it));
+  showNote("#do-note", it);
   const big = $("#do-big");
   const main = $("#do-main");
   const doneBtn = $("#do-done");
@@ -842,6 +1044,47 @@ function renderDo() {
     doneBtn.hidden = true;
   }
 }
+
+// Movement note: shown under the name, tap to change it.
+function showNote(sel, it) {
+  const el = $(sel);
+  el.textContent = it.note || t("addNote");
+  el.classList.toggle("none", !it.note);
+}
+let noteFn = null;
+function askNote(name, text, fn) {
+  noteFn = fn;
+  $("#note-q").textContent = name;
+  $("#note-input").value = text;
+  $("#sheet-note").hidden = false;
+  setTimeout(() => $("#note-input").focus(), 50);
+}
+function closeNote() { $("#sheet-note").hidden = true; $("#note-input").blur(); noteFn = null; }
+$("#note-ok").onclick = () => { const fn = noteFn; const v = $("#note-input").value.trim().replace(/\s+/g, " "); closeNote(); if (fn) fn(v); };
+$("#note-cancel").onclick = closeNote;
+$("#sheet-note").onclick = (e) => { if (e.target.id === "sheet-note") closeNote(); };
+$("#note-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#note-ok").click(); } });
+// A note is kept at once, in the plan too, even if today's workout is thrown away.
+function saveNote(it, v) {
+  it.note = v;
+  const tr = state.active && state.trainings.find((x) => x.id === state.active.trainingId);
+  const pi = tr && it.src && tr.items.find((x) => x.id === it.src);
+  if (pi) pi.note = v;
+  save();
+}
+["#ready-note", "#do-note"].forEach((sel) => {
+  $(sel).onclick = () => { const it = cur(); askNote(it.name, it.note, (v) => { saveNote(it, v); renderDo(); }); };
+});
+$("#ready-up").onclick = () => {
+  const it = cur();
+  const up = goUpKg(it, lastTime(it));
+  if (!up) return;
+  it.kg = up;
+  it.reps = LOW;
+  haptic();
+  save();
+  renderDo();
+};
 
 // Tweak on the spot: one tap changes the weight or reps of the set coming up,
 // without leaving the screen or touching the clock. Each set keeps the weight it
@@ -921,7 +1164,7 @@ function endRest() {
 function renderEnd() {
   const a = state.active;
   $("#do-stats").innerHTML = statsHtml(workoutStats(a));
-  $("#do-split").innerHTML = splitHtml(a);
+  $("#do-split").innerHTML = splitHtml(a, true);
 }
 
 // Two numbers: how long, and how many exercises you did.
@@ -931,11 +1174,12 @@ function statsHtml(st) {
 }
 
 // Each exercise you did: what you did, and how long it took.
-function splitHtml(w) {
+// beat: also show what you beat last time by.
+function splitHtml(w, beat) {
   const times = exTimes(w);
   return w.items.map((it) => !it.done.length ? "" :
     '<div class="sp-row"><span class="sp-main"><span class="sp-name">' + escapeHtml(it.name) + (it.extra ? ' <i class="plus-tag">+</i>' : "") +
-    '</span><span class="sp-did">' + doneLine(it) + '</span></span><span class="sp-time">' +
+    '</span><span class="sp-did">' + doneLine(it) + (beat && beatBy(it) ? ' <b class="sp-beat">' + beatBy(it) + "</b>" : "") + '</span></span><span class="sp-time">' +
     (times.get(it.id) ? fmtDur(times.get(it.id) / 1000) : "") + "</span></div>").join("");
 }
 
@@ -953,17 +1197,19 @@ function doneSet() {
   it.skipped = false;
   haptic();
   const finished = complete(it);
-  const nxt = finished ? nextOpen(a.idx) : a.idx;
+  const mate = nextMate(it); // alternating: a set of the next one before another of this
+  const nxt = mate ? a.items.indexOf(mate) : finished ? nextOpen(a.idx) : a.idx;
   if (nxt < 0) {
     a.rest = null;
     setPhase("end");
   } else {
     const restSecs = it.kind === "time" ? 0 : it.rest;
-    const after = finished ? "ready" : "ex";
+    const moved = a.items[nxt] !== it;
+    const after = moved && !(mate && mate.done.length) ? "ready" : "ex";
     a.idx = nxt;
     if (restSecs) {
       a.rest = { end: Date.now() + restSecs * 1000, total: restSecs, after,
-        next: finished ? { name: a.items[nxt].name } : { set: it.done.length + 1, of: it.sets } };
+        next: moved ? { name: a.items[nxt].name } : { set: it.done.length + 1, of: it.sets } };
       setPhase("rest");
     } else setPhase(after);
   }
@@ -1198,7 +1444,7 @@ function finishWorkout() {
   const kept = new Set(a.items.map((it) => it.src).filter(Boolean));
   const added = a.items.filter((it) => !it.src);
   const dropped = tr.items.filter((it) => !kept.has(it.id));
-  if (!added.length && !dropped.length) { learn(tr, a, false); toast(t("saved")); return; }
+  if (!added.length && !dropped.length) { learn(tr, a, false); save(); toast(t("saved")); return; }
   $("#keep-q").textContent = t("keepQ", tr.name);
   $("#keep-list").innerHTML =
     added.map((it) => '<div class="kl add">+ ' + escapeHtml(it.name) + "</div>").join("") +
@@ -1392,6 +1638,7 @@ function openWheel(o) {
   const part = parts[0] || "";
   const kind = src ? src.kind : isTimed(name, parts) ? "time" : "reps";
   const vals = { ...DEFAULTS, ...(src ? normItem(src) : {}) };
+  if (!o.item) vals.grp = ""; // alternating belongs to the training it came from
   if (!src && TIMED.has(key(name))) vals.time = 60; // a plank isn't ten minutes
   // the wheel works in your unit; a new exercise starts at a weight that suits its body part
   vals.kg = src ? toU(vals.kg) : wscale(part).def;
@@ -1486,7 +1733,52 @@ function renderWheel() {
   const goNext = W.mode === "new" && !lastStep();
   $("#wheel-go-use").setAttribute("href", goNext ? "#i-next" : "#i-check");
   $("#wheel-go").setAttribute("aria-label", goNext ? t("next") : t("save"));
+  renderExtras();
 }
+
+// Under the values: the note, and (in a plan) alternating with the exercise below.
+function renderExtras() {
+  const nb = $("#wheel-note");
+  nb.textContent = W.vals.note || t("addNote");
+  nb.classList.toggle("none", !W.vals.note);
+  const items = W.ctx === "plan" && W.mode === "edit" ? plan().items : [];
+  const next = items[items.indexOf(W.item) + 1];
+  const alt = $("#wheel-alt");
+  alt.hidden = !next;
+  if (!next) return;
+  const on = !!W.item.grp && next.grp === W.item.grp;
+  alt.classList.toggle("on", on);
+  alt.setAttribute("aria-pressed", on);
+  alt.setAttribute("aria-label", t("altWith", next.name));
+  $("#wheel-alt-lbl").textContent = t("altWith", next.name);
+}
+$("#wheel-note").onclick = () => {
+  closeInput(true);
+  askNote(W.name, W.vals.note || "", (v) => {
+    W.vals.note = v;
+    if (W.item) saveNote(W.item, v);
+    renderExtras();
+  });
+};
+$("#wheel-alt").onclick = () => {
+  const items = plan().items;
+  const it = W.item;
+  const next = items[items.indexOf(it) + 1];
+  if (it.grp && next.grp === it.grp) {
+    // split here: those up to this one, and those after it
+    const ms = mates(items, it);
+    const i = ms.indexOf(it);
+    [ms.slice(0, i + 1), ms.slice(i + 1)].forEach((g) => { const id = g.length > 1 ? uid() : ""; g.forEach((x) => { x.grp = id; }); });
+  } else {
+    const id = it.grp || uid();
+    mates(items, next).forEach((x) => { x.grp = id; });
+    it.grp = id;
+  }
+  W.vals.grp = it.grp;
+  haptic();
+  save();
+  renderExtras();
+};
 
 function placeOnRing(el, frac) {
   const a = frac * 2 * Math.PI - Math.PI / 2;
