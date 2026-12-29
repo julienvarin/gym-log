@@ -85,11 +85,13 @@
         <input id="plan-title" class="name-input" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="words" data-i18n-ph="nameTplPh" />
         <svg class="ic"><use href="#i-edit"/></svg>
       </label>
+      <div id="plan-days" class="days" role="group" data-i18n-aria="daysAria"></div>
+      <button id="plan-note" class="note plan-note" type="button" hidden></button>
       <div id="plan-list" class="card-list"></div>
       <button id="plan-add" class="add-card" type="button"><svg class="ic"><use href="#i-plus"/></svg><span class="add-lbl" data-i18n="addEx"></span></button>
     </div>
     <div class="bottom-bar">
-      <button id="plan-start" class="btn primary wide icon-only" type="button" data-i18n-aria="start"><svg class="ic lg"><use href="#i-play"/></svg></button>
+      <button id="plan-start" class="btn primary wide icon-only" type="button" data-i18n-aria="start"><svg class="ic lg"><use id="plan-start-use" href="#i-play"/></svg></button>
     </div>
   </section>
 
@@ -125,6 +127,7 @@
       <div id="fields" class="fields"></div>
       <div class="extras">
         <button id="wheel-note" class="note" type="button"></button>
+        <div id="wheel-days" class="days" role="group" data-i18n-aria="daysAria" hidden></div>
         <button id="wheel-alt" class="alt-btn" type="button" hidden><svg class="ic"><use href="#i-alt"/></svg><span id="wheel-alt-lbl"></span></button>
       </div>
 

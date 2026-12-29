@@ -16,6 +16,12 @@ Home lists your trainings (the one you've gone longest without doing sits on top
   runs, home shows only that workout.
 - **Ready-made trainings** — *New training* also offers **Gym 40 min** and **Home 12 min**:
   one tap adds the exercises, rests and movement notes, starting from weights you've already used.
+- **Your week** — in a training, tap the days you do it (M T W …). Home then puts today's on top,
+  says *Rest day* when there's nothing, and orders the rest by the next day they come up. With
+  training on several days, an exercise can be kept to some of them (leg press on Thursdays only):
+  open it and tap the days. *New training → My week* sets up the whole ready-made week.
+- **Runs** — *Speed run*, *Easy run* and *Long run* have a note and no exercises: one tap on ✓
+  ticks them off, on the grid too.
 - **Notes** — one short line per exercise (seat height, a cue). It shows while you do the
   exercise; tap it to change it. Kept in the plan straight away.
 - **Alternate** — open an exercise in a training and tap **Alternate with …** to pair it with
