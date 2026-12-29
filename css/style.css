@@ -643,3 +643,28 @@ input.field { user-select: text; -webkit-user-select: text; }
 /* short phones: the big buttons give way first, and stay round */
 .do-main { flex-shrink: 0; }
 @media (max-height: 700px) { .do-main.go { width: 92px; height: 92px; } .ready-spec { padding: 10px 24px; } }
+
+/* ---- training days ---- */
+.days { display: flex; gap: 6px; justify-content: center; }
+.day {
+  flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--muted); font-size: 15px; font-weight: 700; cursor: pointer; padding: 0;
+}
+.day.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.day.word { flex: 0 0 auto; height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; }
+.day:active { transform: scale(0.95); }
+.rc-day { color: var(--accent); }
+.plan-note { font-size: 17px; padding: 16px 8px; }
+.rest-day { color: var(--muted); font-size: 15px; font-weight: 600; text-align: center; padding: 8px 0 4px; }
+.tr:not(.next):not(.did) .tr-badge { color: var(--muted); }
+.tr.did .tr-badge { color: var(--done); }
+.play.quick { background: transparent; border: 2px solid var(--line); color: var(--muted); }
+.play.quick .ic { margin-left: 0; }
+.tr.next .play.quick { border-color: var(--accent); color: var(--accent); }
+.play.quick.on { background: var(--done); border-color: var(--done); color: #04120c; }
+.rm-sub.wrap { white-space: normal; line-height: 1.4; }
+#sheet .sheet-card { max-height: calc(100vh - 24px - var(--safe-top) - var(--safe-bottom)); overflow-y: auto; }
+#sheet .sheet-card > * { flex-shrink: 0; }
+/* the wheel makes room for the day buttons on short phones */
+.wheel-body:has(#wheel-days:not([hidden])) .dial { width: min(100%, 36vh, 360px); }
+@media (max-height: 700px) { .wheel-body:has(#wheel-days:not([hidden])) { gap: 8px; } }

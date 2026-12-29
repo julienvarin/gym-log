@@ -71,10 +71,11 @@ const PRESETS = {
 
 // Ready-made trainings, offered when you create one. Weights you've already used
 // are filled in. Exercises sharing a `g` alternate set by set (see `grp` below).
-// n: name, note: keep it to one glance.
+// n: name, note: keep it to one glance. days: 0 = Sunday … 6 = Saturday; on an
+// exercise, the only days of its training it's done. quick: nothing to log, just tick it.
 const READY = [
   {
-    name: { en: "Gym 40 min", fr: "Salle 40 min" },
+    name: { en: "Gym 40 min", fr: "Salle 40 min" }, days: [1, 4],
     items: [
       { n: { en: "Warm-up", fr: "Échauffement" }, p: ["Cardio"], time: 300,
         note: { en: "Easy cardio. Then 1-2 light sets: press and pulldown.", fr: "Cardio facile. Puis 1-2 séries légères : presse et tirage." } },
@@ -84,7 +85,7 @@ const READY = [
         note: { en: "Handle to belly, squeeze 1 s.", fr: "Poignée au ventre, serre 1 s." } },
       { n: { en: "Lat pulldown", fr: "Tirage vertical" }, p: ["Back"], sets: 3, rest: 90,
         note: { en: "Bar in front, hold 1 s. First 2 weeks: 3+ reps spare.", fr: "Barre devant, tiens 1 s. 2 premières semaines : garde 3+ rép." } },
-      { n: { en: "Leg press", fr: "Presse à cuisses" }, p: ["Legs"], sets: 3, rest: 120,
+      { n: { en: "Leg press", fr: "Presse à cuisses" }, p: ["Legs"], sets: 3, rest: 120, days: [4],
         note: { en: "Lower 2-3 s. Don't lock the knees.", fr: "Descends 2-3 s. Ne verrouille pas les genoux." } },
       { n: { en: "Biceps curl", fr: "Curl biceps" }, p: ["Arms"], sets: 3, rest: 60,
         note: { en: "Elbows still, squeeze 1 s at the top.", fr: "Coudes fixes, serre 1 s en haut." } },
@@ -95,7 +96,19 @@ const READY = [
     ],
   },
   {
-    name: { en: "Home 12 min", fr: "Maison 12 min" },
+    name: { en: "Speed run", fr: "Fractionné" }, days: [2], quick: true, items: [],
+    note: { en: "5 × 500 m at 4:00/km, 2 min easy jog between", fr: "5 × 500 m à 4:00/km, 2 min de footing entre" },
+  },
+  {
+    name: { en: "Easy run", fr: "Footing" }, days: [3], quick: true, items: [],
+    note: { en: "Slow enough to talk", fr: "Assez lent pour parler" },
+  },
+  {
+    name: { en: "Long run", fr: "Sortie longue" }, days: [0], quick: true, items: [],
+    note: { en: "Easy, about 12 km", fr: "Facile, environ 12 km" },
+  },
+  {
+    name: { en: "Home 12 min", fr: "Maison 12 min" }, days: [3, 5],
     items: [
       { n: { en: "Push-ups", fr: "Pompes" }, p: ["Chest"], bw: true, reps: 8, sets: 3, rest: 15, g: "a",
         note: { en: "Hands shoulder-width, table edge if needed. 2 reps spare.", fr: "Mains largeur d'épaules, sur une table si besoin. Garde 2 rép." } },
@@ -144,6 +157,7 @@ const STR = {
     skipped: (n) => "Skipped " + n, movedLater: (n) => n + " later", endedEarly: "Ended early",
     discard: "Throw away this workout", discardQ: "Throw away this workout? Nothing is saved.", thrown: "Workout thrown away",
     addNote: "+ note", notePh: "Seat 4, elbows in…", readyMade: "Ready-made",
+    myWeek: "My week", weekSet: "Week set up", restDay: "Rest day", done: "Done", daysAria: "Training days",
     altWith: (n) => "Alternate with " + n, today: "Today", thisWeek: (n) => n + " this week", inRow: (n) => n + " days in a row",
     goUp: (v) => "12s done. Go up to " + v, moreReps: (n) => "+" + n + (n > 1 ? " reps" : " rep"),
   },
@@ -179,6 +193,7 @@ const STR = {
     skipped: (n) => n + " passé", movedLater: (n) => n + " plus tard", endedEarly: "Terminée plus tôt",
     discard: "Jeter cette séance", discardQ: "Jeter cette séance" + NB + "? Rien n'est enregistré.", thrown: "Séance jetée",
     addNote: "+ note", notePh: "Siège 4, coudes serrés…", readyMade: "Prêts à l'emploi",
+    myWeek: "Ma semaine", weekSet: "Semaine prête", restDay: "Jour de repos", done: "Fait", daysAria: "Jours d'entraînement",
     altWith: (n) => "Alterner avec " + n, today: "Aujourd'hui", thisWeek: (n) => n + " cette semaine", inRow: (n) => n + " jours de suite",
     goUp: (v) => "12 partout. Passe à " + v, moreReps: (n) => "+" + n + " rép.",
   },
@@ -189,10 +204,12 @@ const STORE = "gymlog.v1";
 /* ------------------------------------------------------------------ */
 /*  State (this phone only)                                            */
 /* ------------------------------------------------------------------ */
-// trainings: the plans, each { id, name, auto, items: [item] }.
+// trainings: the plans, each { id, name, auto, items: [item], days, quick, note }.
+//   days: weekdays you do it (0 = Sunday), quick: a run or the like, ticked in one tap.
 //   auto: the name follows the body parts until you rename it.
 // item: { id, name, part, parts, kind, kg, reps, sets, rest, time, km, level, note, grp }
 //   parts: every body part it works, main one first; part is that main one.
+//   days: the only days of its training it's done ([] = every time).
 //   grp: exercises with the same grp alternate: a set of each in turn, each followed
 //   by its own rest (0 = straight to the next one).
 // active: the workout being done, or null. A copy of a training whose items also
@@ -200,7 +217,8 @@ const STORE = "gymlog.v1";
 //   run: { acc, from } for the stopwatch of a timed exercise, and skipped: true
 //   when you passed on it today.
 // workouts: finished ones, newest last.
-// ticks: { "2026-12-30": 1 }: days ticked by hand on the grid (physio, a run…).
+// ticks: { "2026-12-30": 1 }: days ticked by hand on the grid (physio…), or the ids of
+//   the quick trainings done that day.
 let state = load();
 
 function blank() {
@@ -216,6 +234,8 @@ function partsOf(it) {
   return ps.filter((p, i) => PARTS.includes(p) && ps.indexOf(p) === i);
 }
 
+function okDays(ds) { return Array.isArray(ds) ? [0, 1, 2, 3, 4, 5, 6].filter((d) => ds.includes(d)) : []; }
+
 function normItem(it) {
   const kind = it.kind === "time" ? "time" : "reps";
   const parts = partsOf(it);
@@ -223,7 +243,7 @@ function normItem(it) {
     id: it.id || uid(), name: it.name, part: parts[0] || "", parts, kind,
     kg: it.kg ?? DEFAULTS.kg, reps: it.reps ?? DEFAULTS.reps, sets: kind === "time" ? 1 : it.sets ?? DEFAULTS.sets,
     rest: it.rest ?? DEFAULTS.rest, time: it.time ?? DEFAULTS.time, km: it.km ?? 0, level: it.level ?? 0,
-    note: it.note || "", grp: it.grp || "",
+    note: it.note || "", grp: it.grp || "", days: okDays(it.days),
   };
 }
 
@@ -236,6 +256,7 @@ function migrate(v) {
     delete s.templates;
   }
   s.ticks = s.ticks || {};
+  s.trainings = (s.trainings || []).map((tr) => ({ ...tr, items: (tr.items || []).map(normItem), days: okDays(tr.days), quick: !!tr.quick, note: tr.note || "" }));
   s.workouts = (s.workouts || []).map((w) => ({ ...w, items: w.items.map((it) => ({ ...it, ...normItem(it), done: it.done || [] })) }));
   if (s.active) {
     const a = s.active;
@@ -521,6 +542,26 @@ function upNext() {
   return best;
 }
 
+// Weekday names, Monday first when listed. 1 January 2024 was a Monday.
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+const dayName = (d, style) => new Date(2024, 0, d || 7).toLocaleDateString(t("locale"), { weekday: style });
+const daysName = (ds) => MON_FIRST.filter((d) => ds.includes(d)).map((d) => dayName(d, "short")).join(" · ");
+
+// Quick trainings (runs) done on a day, by id.
+const quickOn = (k) => (Array.isArray(state.ticks[k]) ? state.ticks[k] : []);
+function doneToday(tr) {
+  const k = dayKey(new Date());
+  return tr.quick ? quickOn(k).includes(tr.id) : state.workouts.some((w) => w.trainingId === tr.id && dayKey(new Date(w.start)) === k);
+}
+function tickQuick(tr) {
+  const k = dayKey(new Date());
+  const ids = quickOn(k);
+  const now = ids.includes(tr.id) ? ids.filter((x) => x !== tr.id) : ids.concat(tr.id);
+  if (now.length) state.ticks[k] = now; else delete state.ticks[k];
+  haptic();
+  save();
+}
+
 function renderHome() {
   const a = state.active;
   const has = state.trainings.length > 0;
@@ -535,22 +576,40 @@ function renderHome() {
   }
   const list = $("#tr-list");
   list.innerHTML = "";
-  const next = upNext();
-  const trs = next ? [next, ...state.trainings.filter((x) => x !== next)] : state.trainings;
+  // with training days set: today's first, then by the next day they come up;
+  // without any, the one you've gone longest without doing is up next
+  const today = new Date().getDay();
+  const week = state.trainings.some((tr) => tr.days.length);
+  const wait = (tr) => Math.min(99, ...tr.days.map((d) => (d - today + 7) % 7 || (doneToday(tr) ? 7 : 0)));
+  const next = week ? null : upNext();
+  const trs = week ? state.trainings.slice().sort((x, y) => wait(x) - wait(y))
+    : next ? [next, ...state.trainings.filter((x) => x !== next)] : state.trainings;
+  if (week && !state.trainings.some((tr) => tr.days.includes(today))) {
+    const r = document.createElement("div");
+    r.className = "rest-day";
+    r.textContent = t("restDay");
+    list.appendChild(r);
+  }
   trs.forEach((tr) => {
-    const isNext = tr === next && trs.length > 1;
+    const done = doneToday(tr);
+    const isNext = week ? wait(tr) === 0 : tr === next && trs.length > 1;
+    const badge = done ? t("done") : isNext ? t(week ? "today" : "upNext") : daysName(tr.days);
     const el = document.createElement("div");
-    el.className = "tr" + (isNext ? " next" : "");
+    el.className = "tr" + (isNext ? " next" : "") + (done ? " did" : "");
     el.innerHTML =
-      '<button type="button" class="tr-main">' + (isNext ? '<span class="tr-badge">' + t("upNext") + "</span>" : "") +
+      '<button type="button" class="tr-main">' + (badge ? '<span class="tr-badge">' + badge + "</span>" : "") +
       '<span class="tr-name">' + escapeHtml(tr.name) + "</span>" +
-      '<span class="tr-sub">' + escapeHtml(tr.items.map((i) => i.name).join(" · ")) + "</span></button>" +
-      (tr.items.length ? '<button type="button" class="play">' + ic("play") + "</button>" : "");
+      '<span class="tr-sub">' + escapeHtml(tr.quick ? tr.note : tr.items.map((i) => i.name).join(" · ")) + "</span></button>" +
+      (tr.quick ? '<button type="button" class="play quick' + (done ? " on" : "") + '" aria-pressed="' + done + '">' + ic("check") + "</button>"
+        : tr.items.length ? '<button type="button" class="play">' + ic("play") + "</button>" : "");
     const main = el.querySelector(".tr-main");
     main.setAttribute("aria-label", t("edit") + " " + tr.name);
     main.onclick = () => openPlan(tr.id);
     const play = el.querySelector(".play");
-    if (play) { play.setAttribute("aria-label", t("start") + " " + tr.name); play.onclick = () => startTraining(tr.id); }
+    if (play) {
+      play.setAttribute("aria-label", t(tr.quick ? "setDone" : "start") + " " + tr.name);
+      play.onclick = tr.quick ? () => { tickQuick(tr); renderHome(); } : () => startTraining(tr.id);
+    }
     list.appendChild(swipeToDelete(el, () => deleteTraining(tr)));
   });
   $("#new-tr").classList.toggle("first", !has);
@@ -605,7 +664,7 @@ $("#tick-today").onclick = () => {
   if (state.ticks[k]) delete state.ticks[k]; else state.ticks[k] = 1;
   haptic();
   save();
-  renderGrid();
+  renderHome();
 };
 
 $("#resume").onclick = () => { showScreen("screen-do"); renderDo(); };
@@ -637,7 +696,7 @@ function askNewName() {
     haptic();
     const same = state.trainings.find((x) => key(x.name) === key(name));
     if (same) { openPlan(same.id); toast(t("exists", same.name)); return; }
-    const tr = { id: uid(), name: name.charAt(0).toUpperCase() + name.slice(1), auto: false, items: [] };
+    const tr = { id: uid(), name: name.charAt(0).toUpperCase() + name.slice(1), auto: false, items: [], days: [], quick: false, note: "" };
     state.trainings.push(tr);
     save();
     openPlan(tr.id);
@@ -654,14 +713,52 @@ function renderReady(have) {
     b.type = "button";
     b.className = "sg";
     b.innerHTML = '<span class="rm-main"><span class="sg-name">' + escapeHtml(r.name[lang()]) + '</span><span class="rm-sub">' +
-      escapeHtml(r.items.map((i) => i.n[lang()]).join(" · ")) + "</span></span>" + ic("plus");
+      escapeHtml(r.quick ? r.note[lang()] : r.items.map((i) => i.n[lang()]).join(" · ")) + "</span></span>" + ic("plus");
     b.onclick = () => { closeSheet(); haptic(); addReady(r); };
     list.appendChild(b);
   });
+  // the whole week in one tap: adds what's missing, puts days on what you have
+  if (READY.some((r) => { const tr = ofReady(r); return !tr || !tr.days.length; })) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sg";
+    b.innerHTML = '<span class="rm-main"><span class="sg-name">' + t("myWeek") + '</span><span class="rm-sub wrap">' +
+      escapeHtml(MON_FIRST.map((d) => [d, READY.filter((r) => r.days.includes(d)).map((r) => r.name[lang()]).join(" + ")])
+        .filter((x) => x[1]).map((x) => dayName(x[0], "short") + " " + x[1]).join(" · ")) + "</span></span>" + ic("plus");
+    b.onclick = () => { closeSheet(); haptic(); setWeek(); };
+    list.prepend(b);
+  }
   $("#ready-made-q").hidden = !list.children.length;
 }
 
+// The training you have that came from this ready-made one, by name in either language.
+const ofReady = (r) => state.trainings.find((tr) => ["en", "fr"].some((l) => key(tr.name) === key(r.name[l])));
+
+function setWeek() {
+  const snap = snapshot();
+  READY.forEach((r) => {
+    const tr = ofReady(r);
+    if (!tr) { state.trainings.push(makeReady(r)); return; }
+    if (tr.days.length) return;
+    tr.days = r.days.slice();
+    r.items.filter((x) => x.days).forEach((x) => {
+      const it = tr.items.find((i) => key(i.name) === key(x.n.en) || key(i.name) === key(x.n.fr));
+      if (it) it.days = x.days.slice();
+    });
+  });
+  save();
+  renderHome();
+  toast(t("weekSet"), false, { label: t("undo"), fn: () => restore(snap) });
+}
+
 function addReady(r) {
+  const tr = makeReady(r);
+  state.trainings.push(tr);
+  save();
+  openPlan(tr.id);
+}
+
+function makeReady(r) {
   const lib = library();
   const groups = {};
   const items = r.items.map((x) => {
@@ -674,13 +771,10 @@ function addReady(r) {
       kg: x.bw ? 0 : mine ? mine.kg : fromU(wscale(part).def),
       reps: x.reps || (mine ? Math.min(TOP, Math.max(LOW, mine.reps)) : LOW),
       sets: x.sets, rest: x.rest, note: (was && was.note) || x.note[lang()],
-      grp: x.g ? (groups[x.g] = groups[x.g] || uid()) : "",
+      grp: x.g ? (groups[x.g] = groups[x.g] || uid()) : "", days: x.days,
     });
   });
-  const tr = { id: uid(), name: r.name[lang()], auto: false, items };
-  state.trainings.push(tr);
-  save();
-  openPlan(tr.id);
+  return { id: uid(), name: r.name[lang()], auto: false, items, days: r.days.slice(), quick: !!r.quick, note: r.note ? r.note[lang()] : "" };
 }
 
 /* ------------------------------------------------------------------ */
@@ -807,6 +901,12 @@ function openPlan(id) {
 function renderPlan() {
   const tr = plan();
   if (document.activeElement !== $("#plan-title")) $("#plan-title").value = tr.name;
+  renderDays(tr);
+  $("#plan-note").hidden = !tr.quick;
+  if (tr.quick) showNote("#plan-note", tr);
+  $("#plan-add").hidden = tr.quick;
+  $("#plan-start-use").setAttribute("href", tr.quick ? "#i-check" : "#i-play");
+  $("#plan-start").setAttribute("aria-label", t(tr.quick ? "setDone" : "start"));
   const list = $("#plan-list");
   list.innerHTML = "";
   tr.items.forEach((it) => {
@@ -816,7 +916,8 @@ function renderPlan() {
     el.className = "row-card" + (alt ? " alt" : "");
     el.innerHTML =
       '<span class="rc-main"><span class="rc-name">' + escapeHtml(it.name) + '<span class="part-tag">' + escapeHtml(partsName(partsOf(it))) + "</span></span>" +
-      '<span class="rc-spec">' + (alt ? ic("alt", "xs") + " " : "") + specHtml(it) + "</span>" +
+      '<span class="rc-spec">' + (alt ? ic("alt", "xs") + " " : "") + specHtml(it) +
+      (it.days.length ? ' · <b class="rc-day">' + daysName(it.days) + "</b>" : "") + "</span>" +
       (it.note ? '<span class="rc-note">' + escapeHtml(it.note) + "</span>" : "") + "</span>" + GRIP;
     el.onclick = () => openWheel({ ctx: "plan", mode: "edit", item: it });
     list.appendChild(el);
@@ -828,8 +929,33 @@ function renderPlan() {
     renderPlan();
   });
   $("#plan-add").classList.toggle("first", !tr.items.length);
-  $("#plan-start").disabled = !tr.items.length;
+  $("#plan-start").disabled = !tr.quick && !tr.items.length;
 }
+
+// The days you do this training: tap to switch one on or off.
+function renderDays(tr) {
+  const wrap = $("#plan-days");
+  wrap.innerHTML = "";
+  MON_FIRST.forEach((d) => {
+    const b = document.createElement("button");
+    const on = tr.days.includes(d);
+    b.type = "button";
+    b.className = "day" + (on ? " on" : "");
+    b.textContent = dayName(d, "narrow");
+    b.setAttribute("aria-label", dayName(d, "long"));
+    b.setAttribute("aria-pressed", on);
+    b.onclick = () => {
+      tr.days = okDays(on ? tr.days.filter((x) => x !== d) : tr.days.concat(d));
+      // an exercise can't be kept to a day its training no longer has
+      tr.items.forEach((it) => { it.days = it.days.filter((x) => tr.days.includes(x)); });
+      haptic();
+      save();
+      renderPlan();
+    };
+    wrap.appendChild(b);
+  });
+}
+$("#plan-note").onclick = () => { const tr = plan(); askNote(tr.name, tr.note, (v) => { tr.note = v; save(); renderPlan(); }); };
 
 $("#plan-back").onclick = () => {
   $("#plan-title").blur();
@@ -837,7 +963,13 @@ $("#plan-back").onclick = () => {
   renderHome();
 };
 $("#plan-add").onclick = () => openPick("plan");
-$("#plan-start").onclick = () => startTraining(planId);
+$("#plan-start").onclick = () => {
+  const tr = plan();
+  if (!tr.quick) { startTraining(planId); return; }
+  if (!doneToday(tr)) tickQuick(tr);
+  showScreen("screen-home");
+  renderHome();
+};
 // the name is a plain field: type, and it's saved
 $("#plan-title").addEventListener("input", (e) => {
   const tr = plan();
@@ -873,11 +1005,16 @@ $("#sheet-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { 
 function startTraining(id) {
   const tr = state.trainings.find((x) => x.id === id);
   if (!tr) return;
-  startWorkout(tr.name, tr.items, tr.id);
+  // on one of its days, an exercise kept to another day starts out skipped
+  // (still in the list: tap it there to do it anyway)
+  const today = new Date().getDay();
+  const off = tr.days.includes(today) ? tr.items.filter((it) => it.days.length && !it.days.includes(today)) : [];
+  startWorkout(tr.name, tr.items, tr.id, off.length < tr.items.length ? off : []);
 }
 
 // trainingId: the plan it follows, or null (a workout redone from history whose plan is gone)
-function startWorkout(name, items, trainingId) {
+// off: the items to start out skipped
+function startWorkout(name, items, trainingId, off = []) {
   if (state.active) {
     if (!trainingId || state.active.trainingId !== trainingId) toast(t("finishFirst"), true);
     else { showScreen("screen-do"); renderDo(); }
@@ -886,8 +1023,8 @@ function startWorkout(name, items, trainingId) {
   if (!items.length) { toast(t("empty"), true); return; }
   // src: the plan item it came from, so the finish can tell extras and removals apart
   state.active = {
-    id: uid(), trainingId, name, start: Date.now(), idx: 0, rest: null, phase: null, segs: [],
-    items: items.map((it) => ({ ...normItem(it), id: uid(), src: trainingId ? it.id : undefined, done: [], run: null })),
+    id: uid(), trainingId, name, start: Date.now(), idx: items.findIndex((it) => !off.includes(it)), rest: null, phase: null, segs: [],
+    items: items.map((it) => ({ ...normItem(it), id: uid(), src: trainingId ? it.id : undefined, done: [], run: null, skipped: off.includes(it) })),
   };
   setPhase("ready");
   save();
@@ -1638,7 +1775,7 @@ function openWheel(o) {
   const part = parts[0] || "";
   const kind = src ? src.kind : isTimed(name, parts) ? "time" : "reps";
   const vals = { ...DEFAULTS, ...(src ? normItem(src) : {}) };
-  if (!o.item) vals.grp = ""; // alternating belongs to the training it came from
+  if (!o.item) { vals.grp = ""; vals.days = []; } // these belong to the training it came from
   if (!src && TIMED.has(key(name))) vals.time = 60; // a plank isn't ten minutes
   // the wheel works in your unit; a new exercise starts at a weight that suits its body part
   vals.kg = src ? toU(vals.kg) : wscale(part).def;
@@ -1741,7 +1878,9 @@ function renderExtras() {
   const nb = $("#wheel-note");
   nb.textContent = W.vals.note || t("addNote");
   nb.classList.toggle("none", !W.vals.note);
-  const items = W.ctx === "plan" && W.mode === "edit" ? plan().items : [];
+  const inPlan = W.ctx === "plan" && W.mode === "edit";
+  renderItemDays(inPlan ? plan().days : []);
+  const items = inPlan ? plan().items : [];
   const next = items[items.indexOf(W.item) + 1];
   const alt = $("#wheel-alt");
   alt.hidden = !next;
@@ -1751,6 +1890,32 @@ function renderExtras() {
   alt.setAttribute("aria-pressed", on);
   alt.setAttribute("aria-label", t("altWith", next.name));
   $("#wheel-alt-lbl").textContent = t("altWith", next.name);
+}
+// A training done on several days: which of them include this exercise.
+function renderItemDays(days) {
+  const wrap = $("#wheel-days");
+  wrap.innerHTML = "";
+  wrap.hidden = days.length < 2;
+  if (wrap.hidden) return;
+  const it = W.item;
+  const on = it.days.length ? it.days : days;
+  MON_FIRST.filter((d) => days.includes(d)).forEach((d) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "day word" + (on.includes(d) ? " on" : "");
+    b.textContent = dayName(d, "short");
+    b.setAttribute("aria-pressed", on.includes(d));
+    b.onclick = () => {
+      const now = okDays(on.includes(d) ? on.filter((x) => x !== d) : on.concat(d));
+      if (!now.length) return; // never: that's what the bin is for
+      it.days = now.length === days.length ? [] : now;
+      W.vals.days = it.days;
+      haptic();
+      save();
+      renderExtras();
+    };
+    wrap.appendChild(b);
+  });
 }
 $("#wheel-note").onclick = () => {
   closeInput(true);
