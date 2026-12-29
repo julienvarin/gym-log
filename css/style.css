@@ -579,3 +579,67 @@ input.field { user-select: text; -webkit-user-select: text; }
 .tw[data-d^="-"] { color: var(--muted); }
 .tw-val { min-width: 64px; text-align: center; font-size: 15px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 #tw-rest .tw-val { color: var(--text); font-size: 17px; min-width: 84px; }
+
+/* ---- the training grid ---- */
+.grid-card { background: var(--surface); border-radius: 18px; padding: 12px 16px 16px; }
+.grid-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.grid-line { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tick-today {
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--line); background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; flex: 0 0 auto;
+}
+.tick-today .ic { width: 18px; height: 18px; }
+.tick-today.on { background: var(--done); border-color: var(--done); color: #04120c; }
+.tick-today:active:not(:disabled) { transform: scale(0.95); }
+.grid-months, .grid { display: grid; grid-template-columns: repeat(18, 1fr); gap: 4px; }
+.grid-months { height: 16px; margin: 6px 0 4px; }
+.grid-months span { grid-row: 1; width: 0; white-space: nowrap; color: var(--muted); font-size: 11px; font-weight: 600; }
+.grid { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; grid-template-rows: repeat(7, auto); }
+.grid i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-2); }
+.grid i.on { background: var(--done); }
+.grid i.tick { background: rgba(52, 211, 153, .45); }
+.grid i.future { background: transparent; }
+.grid i.today { box-shadow: 0 0 0 1.5px var(--muted); }
+
+/* ---- movement notes ---- */
+.note {
+  border: none; background: transparent; cursor: pointer; padding: 6px 8px; min-height: 36px; max-width: 100%;
+  color: var(--text); opacity: .85; font-size: 15px; font-weight: 500; line-height: 1.35;
+}
+.note.none { color: var(--muted); }
+.do-head .note { display: block; margin: 6px auto 0; max-width: 320px; }
+.note-input { resize: none; line-height: 1.35; user-select: text; -webkit-user-select: text; }
+.rc-note { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.row-card.alt { box-shadow: inset 3px 0 0 var(--accent); }
+.row-card.alt .rc-spec .ic:first-child { color: var(--accent); }
+
+.extras { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+.alt-btn {
+  display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600;
+}
+.alt-btn .ic { width: 18px; height: 18px; }
+.alt-btn span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alt-btn.on { border-color: var(--accent); color: var(--text); }
+.alt-btn.on .ic { color: var(--accent); }
+
+/* start screen: last time, and the nudge to add weight */
+.ready-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ready-last { color: var(--muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ready-last:empty { display: none; }
+.go-up {
+  border: 1px solid rgba(52, 211, 153, .45); background: rgba(52, 211, 153, .12); color: var(--done); cursor: pointer;
+  border-radius: 999px; min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.go-up:active { transform: scale(0.96); }
+.sp-beat { color: var(--done); margin-left: 6px; }
+
+/* ready-made trainings in the new-training sheet */
+.rm-q { color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+.rm-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rm-sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ready-made .sg > .ic { color: var(--accent); }
+
+/* short phones: the big buttons give way first, and stay round */
+.do-main { flex-shrink: 0; }
+@media (max-height: 700px) { .do-main.go { width: 92px; height: 92px; } .ready-spec { padding: 10px 24px; } }
