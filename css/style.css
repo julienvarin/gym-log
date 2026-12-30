@@ -212,14 +212,14 @@ button.part-tag { cursor: pointer; }
 
 .add-card {
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  border: 1.5px dashed var(--line); background: transparent; color: var(--accent);
-  border-radius: 18px; padding: 18px; cursor: pointer;
+  align-self: center; min-height: 48px; border: none; background: transparent; color: #a79df9;
+  border-radius: 999px; padding: 0 20px; cursor: pointer;
 }
-.add-card:active { transform: scale(0.98); background: var(--surface); }
+.add-card .ic { width: 20px; height: 20px; }
+.add-card:active { transform: scale(0.97); background: var(--surface); }
 .add-card.first { padding: 56px 20px; flex-direction: column; gap: 10px; }
 .add-card.first .ic { width: 34px; height: 34px; }
-.add-lbl { font-size: 17px; font-weight: 600; }
-#plan-add:not(.first) .add-lbl { display: none; }
+.add-lbl { font-size: 16px; font-weight: 600; }
 
 /* ---- plan ---- */
 /* the training's name: looks like a title, types like a field */
