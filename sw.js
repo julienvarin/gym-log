@@ -1,6 +1,6 @@
 /* Simple network-first service worker for the app shell.
    Bump CACHE when you change cached assets to force an update. */
-const CACHE = "gymlog-v14";
+const CACHE = "gymlog-v15";
 const ASSETS = [
   "./",
   "index.html",
